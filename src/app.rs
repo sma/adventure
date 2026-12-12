@@ -621,11 +621,12 @@ impl Engine {
             let mut lines = Vec::new();
             if !title.is_empty() {
                 lines.push((title, theme.highlight));
+                lines.push((String::new(), theme.text));
             }
             for para in text.split('\n') {
                 lines.push((para.to_string(), theme.text));
             }
-            ui.text_box(r.inset(4), &lines, &mut self.text_scroll, false);
+            ui.text_box(r.inset(3), &lines, &mut self.text_scroll, false);
             let over_box = r.contains(mx, my);
             if (input.pressed[LEFT] && !over_box) || input.pressed[RIGHT] || input.key(Key::Enter) {
                 self.game.close_text();
