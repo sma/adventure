@@ -42,6 +42,12 @@ pub struct ActorLook {
 const PLACEHOLDER: u32 = 0xffff00ff;
 /// Distance of speech lines from the stage edges.
 const SPEECH_MARGIN: i32 = 4;
+/// Distance of speech lines above the speaker's head.
+const SPEECH_GAP: i32 = 12;
+/// Space between speech lines and the edges of their backdrop.
+const SPEECH_PAD: i32 = 2;
+/// The backdrop behind speech lines (black, 45% opaque).
+const SPEECH_BG: u32 = 0x7300_0000;
 
 /// An object's image with the source rectangle of the current animation frame.
 pub type ObjImage = Option<(Rc<Bitmap>, Option<Rect>)>;
@@ -350,22 +356,24 @@ impl Game {
                 .and_then(|d| d.talk_color.as_deref())
                 .and_then(parse_color)
                 .unwrap_or(0xffffffff);
-            let lines = font.wrap(&line, max_w);
+            let lines = font.wrap_balanced(&line, max_w);
             let tw = lines.iter().map(|l| font.width(l)).max().unwrap_or(0);
             let th = lines.len() as i32 * font.line_h;
             let head_x = a.pos.0.round() as i32 + ox;
-            let head_y = (a.pos.1 - h).round() as i32 + oy - 4 - off;
+            let head_y = (a.pos.1 - h).round() as i32 + oy - SPEECH_GAP - off;
             // a margin to the stage edges, so that lines never touch them (min/max, not clamp: a
             // long speech may be higher than the stage)
             let x = (head_x - tw / 2).min(stage.right() - tw - SPEECH_MARGIN).max(stage.x + SPEECH_MARGIN);
             let y = (head_y - th).min(stage.bottom() - th - SPEECH_MARGIN).max(stage.y + SPEECH_MARGIN);
-            font.draw_lines(c, x, y, tw, &lines, color, Align::Center, Style::Outline(0xff000000));
+            draw_speech_lines(font, c, (x, y), &lines, color);
         }
         if let Some(t) = &self.rt.message
             && let Some(line) = t.lines.get(t.index)
         {
             let r = Rect::new(stage.x + 20, stage.y + 20, stage.w - 40, stage.h - 40);
-            font.draw_in(c, r, line, 0xffffffff, Align::Center, Style::Outline(0xff000000));
+            let lines = font.wrap_balanced(line, r.w);
+            let tw = lines.iter().map(|l| font.width(l)).max().unwrap_or(0);
+            draw_speech_lines(font, c, (r.x + (r.w - tw) / 2, r.y), &lines, 0xffffffff);
         }
     }
 
@@ -467,4 +475,15 @@ impl Game {
         }
         None
     }
+}
+
+/// Draws speech lines centered under each other, their block's top-left at `(x, y)`, on a backdrop.
+fn draw_speech_lines(font: &Font, c: &mut Bitmap, (x, y): (i32, i32), lines: &[String], color: u32) {
+    let tw = lines.iter().map(|l| font.width(l)).max().unwrap_or(0);
+    let th = lines.len() as i32 * font.line_h;
+    c.fill_rect(
+        Rect::new(x - SPEECH_PAD, y - SPEECH_PAD, tw + 2 * SPEECH_PAD, th + 2 * SPEECH_PAD),
+        SPEECH_BG,
+    );
+    font.draw_lines(c, x, y, tw, lines, color, Align::Center, Style::Outline(0xff000000));
 }

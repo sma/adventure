@@ -238,6 +238,28 @@ impl Font {
         out
     }
 
+    /// Like [`Font::wrap`], but with lines of about equal width: the narrowest width that needs no
+    /// more lines than wrapping to `max_w` does.
+    pub fn wrap_balanced(&self, text: &str, max_w: i32) -> Vec<String> {
+        let lines = self.wrap(text, max_w);
+        if lines.len() < 2 {
+            return lines;
+        }
+        // greedy wrapping uses the fewest lines for a width, so the count only grows as the width
+        // shrinks: search the narrowest width that keeps it
+        let widest = lines.iter().map(|l| self.width(l)).max().unwrap_or(0);
+        let (mut lo, mut hi) = (1, widest);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if self.wrap(text, mid).len() <= lines.len() {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        self.wrap(text, hi)
+    }
+
     /// Draws one line with its line box's top-left at (x, y).
     pub fn draw(&self, c: &mut Bitmap, x: i32, y: i32, s: &str, color: u32) {
         let mut cx = x;
@@ -365,6 +387,17 @@ mod tests {
         assert_eq!(f.wrap("aa\naa", 100), vec!["aa", "aa"]);
         assert_eq!(f.wrap("aaaa", 5), vec!["aa", "aa"]);
         assert_eq!(f.wrap("", 10), vec![""]);
+    }
+
+    #[test]
+    fn wraps_balanced() {
+        let f = Font::parse(TINY).unwrap();
+        // greedy: "aa aa aa" (21 px) + "aa"; balanced: two lines of "aa aa"
+        assert_eq!(f.wrap("aa aa aa aa", 24), vec!["aa aa aa", "aa"]);
+        assert_eq!(f.wrap_balanced("aa aa aa aa", 24), vec!["aa aa", "aa aa"]);
+        // one line stays as it is, forced breaks stay
+        assert_eq!(f.wrap_balanced("aa aa", 100), vec!["aa aa"]);
+        assert_eq!(f.wrap_balanced("aa aa\naa", 100), vec!["aa aa", "aa"]);
     }
 
     #[test]
