@@ -38,11 +38,12 @@ pub fn spawn(opts: Options) -> Result<()> {
 
 impl App {
     fn new(opts: Options) -> Result<App> {
+        let scale = opts.scale.max(1) as i32;
         Ok(App {
             engine: Engine::new(&opts)?,
             opts,
             game: None,
-            frame: Bitmap::new(SCREEN_W, SCREEN_H),
+            frame: Bitmap::new_scaled(SCREEN_W, SCREEN_H, scale),
             last: Instant::now(),
             next: Instant::now(),
             acc: 0.0,
@@ -86,6 +87,10 @@ impl App {
             self.engine.tick();
         }
 
+        let scale = game.pixel_scale();
+        if self.frame.scale != scale {
+            self.frame = Bitmap::new_scaled(SCREEN_W, SCREEN_H, scale);
+        }
         self.engine.frame(&input, &mut self.frame);
         game.present(&self.frame)?;
         Ok(true)

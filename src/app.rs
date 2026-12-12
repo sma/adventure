@@ -27,6 +27,8 @@ pub struct Engine {
     pub opts: Options,
     pub assets: Assets,
     pub font: Font,
+    /// Bold font for spoken lines over the stage (falls back to the game's custom font if set).
+    pub speech_font: Font,
     /// The dev tools' 4×6 font.
     pub dev_font: Font,
     pub theme: Theme,
@@ -58,19 +60,21 @@ pub struct Engine {
     pub(crate) player_notice: bool,
 }
 
-/// The UI font: the game's (`game({ font })`), in dev mode `engine/fonts/gaukler7.font`, else built in.
-fn load_font(game_dir: &std::path::Path, font: Option<&str>, dev: bool, console: &mut Vec<Msg>) -> Font {
-    let path = match font {
-        Some(f) => Some(game_dir.join("assets").join(f)),
-        None if dev => Some(std::path::PathBuf::from("engine/fonts/gaukler7.font")),
-        None => None,
-    };
-    if let Some(p) = path
-        && crate::vfs::exists(&p)
-    {
-        match crate::vfs::read_to_string(&p).map_err(anyhow::Error::from).and_then(|s| Font::parse(&s)) {
-            Ok(f) => return f,
-            Err(e) => console.push(Msg::error(format!("{}: {e:#}", p.display()))),
+/// The UI font: the game's (`game({ font })`, `.ttf`/`.otf` or `.font`), else the built-in font.
+fn load_font(game_dir: &std::path::Path, font: Option<&str>, console: &mut Vec<Msg>) -> Font {
+    if let Some(f) = font {
+        let p = game_dir.join("assets").join(f);
+        if crate::vfs::exists(&p) {
+            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+            let res = if ext == "ttf" || ext == "otf" {
+                crate::vfs::read(&p).map_err(anyhow::Error::from).and_then(Font::from_ttf)
+            } else {
+                crate::vfs::read_to_string(&p).map_err(anyhow::Error::from).and_then(|s| Font::parse(&s))
+            };
+            match res {
+                Ok(f) => return f,
+                Err(e) => console.push(Msg::error(format!("{}: {e:#}", p.display()))),
+            }
         }
     }
     Font::builtin()
@@ -135,10 +139,15 @@ impl Engine {
         game.rt.camera.follow = Some(game.world.active_actor.clone());
         let cols = game.defs.game.verb_grid.first().map(|r| r.len()).unwrap_or(3).max(1);
         let rows = game.defs.game.verb_grid.len().max(1);
+        let font = load_font(&opts.game_dir, defs_font.as_deref(), &mut console);
+        let speech_font = if defs_font.is_some() { font.clone() } else { Font::builtin_bold() };
+        let audio = Audio::new(&opts.game_dir, !opts.headless && !opts.mute);
+        game.rt.speech_bg = audio.settings.speech_bg;
         let mut e = Engine {
             opts: opts.clone(),
             assets: Assets::new(&opts.game_dir),
-            font: load_font(&opts.game_dir, defs_font.as_deref(), opts.dev, &mut console),
+            font,
+            speech_font,
             theme,
             dev_font: Font::dev(),
             dev_theme: Theme::dev(),
@@ -155,7 +164,7 @@ impl Engine {
             console_input: TextInput::default(),
             choice_scroll: Scroll::default(),
             text_scroll: Scroll::default(),
-            audio: Audio::new(&opts.game_dir, !opts.headless && !opts.mute),
+            audio,
             watcher: None,
             last_error: None,
             notice: None,
@@ -503,7 +512,7 @@ impl Engine {
         }
 
         // draw the stage
-        self.view = self.game.draw_stage(&mut self.assets, &self.font, c, l.stage);
+        self.view = self.game.draw_stage(&mut self.assets, &self.speech_font, c, l.stage);
         self.draw_debug_layers(c);
         self.draw_pause(c);
         self.draw_dev_overlay(c);
@@ -608,7 +617,7 @@ impl Engine {
         let l = self.layout.clone();
         let (mx, my) = self.mouse;
         self.game.rt.sentence.hover = None;
-        self.view = self.game.draw_stage(&mut self.assets, &self.font, c, l.stage);
+        self.view = self.game.draw_stage(&mut self.assets, &self.speech_font, c, l.stage);
         self.draw_debug_layers(c);
         self.draw_dev_overlay(c);
         let theme = self.theme.clone();
@@ -766,14 +775,12 @@ impl Engine {
                     self.assets.invalidate(p);
                     self.notify(format!("↻ {name} reloaded"));
                 }
-                "font" => {
+                "font" | "ttf" | "otf" => {
                     let mut console = Vec::new();
-                    self.font = load_font(
-                        &self.opts.game_dir,
-                        self.game.defs.game.font.as_deref(),
-                        self.opts.dev,
-                        &mut console,
-                    );
+                    let defs_font = self.game.defs.game.font.as_deref();
+                    self.font = load_font(&self.opts.game_dir, defs_font, &mut console);
+                    self.speech_font =
+                        if defs_font.is_some() { self.font.clone() } else { Font::builtin_bold() };
                     for m in console {
                         self.log(m);
                     }

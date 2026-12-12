@@ -174,3 +174,22 @@ fn overwriting_a_slot_and_quitting_need_a_second_click() {
     e.frame(&click(quit.0, quit.1), &mut c);
     assert!(e.quit);
 }
+
+#[test]
+fn options_speech_backdrop_toggle_persists() {
+    let dir = sandbox_copy("options_speech_bg");
+    let mut e = engine(&dir);
+    let mut c = Bitmap::new(SCREEN_W, SCREEN_H);
+    assert!(e.game.rt.speech_bg);
+    // Esc → Options (index 3) → Speech backdrop button at y=144..160
+    e.frame(&key(Key::Escape), &mut c);
+    e.frame(&click(160, 40 + 3 * 22 + 9), &mut c);
+    e.frame(&idle(), &mut c);
+    e.frame(&click(160, 152), &mut c);
+    assert!(!e.game.rt.speech_bg);
+    assert!(!e.audio.settings.speech_bg);
+    // Persisted to saves/settings.json across restart
+    let e2 = engine(&dir);
+    assert!(!e2.game.rt.speech_bg);
+    assert!(!e2.audio.settings.speech_bg);
+}

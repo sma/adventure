@@ -31,7 +31,7 @@ pub fn run(opts: &Options) -> Result<i32> {
         if let Some(tool) = &opts.dev_tab {
             engine.dev_show(tool);
         }
-        let mut frame = Bitmap::new(SCREEN_W, SCREEN_H);
+        let mut frame = Bitmap::new_scaled(SCREEN_W, SCREEN_H, opts.scale.max(1) as i32);
         let input = Input { mouse: opts.mouse, ..Default::default() };
         engine.frame(&input, &mut frame);
         frame.opaque().save_png(shot)?;

@@ -280,6 +280,15 @@ impl PixelWindow {
         input
     }
 
+    /// Integer scale from logical coordinates to physical window pixels (clamped to 1..=6).
+    pub fn pixel_scale(&self) -> i32 {
+        let size = self.window.inner_size();
+        if size.width == 0 || self.w <= 0 {
+            return 1;
+        }
+        ((size.width as f32 / self.w as f32).round() as i32).clamp(1, 6)
+    }
+
     /// Scales the bitmap up to the window's size in device pixels and shows it, unless it is the
     /// same as last time.
     pub fn present(&mut self, frame: &Bitmap) -> Result<()> {
@@ -295,11 +304,17 @@ impl PixelWindow {
         };
         self.surface.resize(ow, oh).map_err(|e| anyhow!("softbuffer: {e}"))?;
         let (ow, oh) = (ow.get() as usize, oh.get() as usize);
-        let (w, h) = (frame.w as usize, frame.h as usize);
-        if self.x_map.len() != ow {
+        let (w, h) = (frame.buf_w() as usize, frame.buf_h() as usize);
+        let mut buf = self.surface.buffer_mut().map_err(|e| anyhow!("softbuffer: {e}"))?;
+        if w == ow && h == oh {
+            for (o, &p) in buf.iter_mut().zip(&frame.px) {
+                *o = p & 0x00ff_ffff;
+            }
+            return buf.present().map_err(|e| anyhow!("softbuffer: {e}"));
+        }
+        if self.x_map.len() != ow || self.x_map.last().copied().unwrap_or(0) >= w {
             self.x_map = (0..ow).map(|x| x * w / ow).collect();
         }
-        let mut buf = self.surface.buffer_mut().map_err(|e| anyhow!("softbuffer: {e}"))?;
         let mut prev_src = usize::MAX;
         for y in 0..oh {
             let src = y * h / oh;

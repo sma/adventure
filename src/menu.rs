@@ -292,6 +292,11 @@ impl Engine {
                     if ui.button(Rect::new(SCREEN_W / 2 + 4, 120, 90, 16), mute, fb) {
                         settings.muted = !settings.muted;
                     }
+                    let speech_bg =
+                        if settings.speech_bg { "Speech backdrop: on" } else { "Speech backdrop: off" };
+                    if ui.button(Rect::new(SCREEN_W / 2 - 94, 144, 188, 16), speech_bg, fb) {
+                        settings.speech_bg = !settings.speech_bg;
+                    }
                     if back(&mut ui) {
                         act = Some(A::Page(Page::Main));
                     }
@@ -310,6 +315,7 @@ impl Engine {
             }
         }
         if settings != self.audio.settings {
+            self.game.rt.speech_bg = settings.speech_bg;
             self.audio.set_settings(settings);
         }
         cursor::draw_crosshair(c, mx, my, false);

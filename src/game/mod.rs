@@ -189,6 +189,8 @@ pub struct Runtime {
     pub text_window: Option<TextWindow>,
     /// Headless: speech lines end after one tick.
     pub fast_talk: bool,
+    /// Draw a translucent dark backdrop behind spoken lines for contrast.
+    pub speech_bg: bool,
     /// Scrolling end credits (`credits()`).
     pub credits: Option<Credits>,
     /// Crossfade time (s) for the next change of music or ambience (`music(id, { fade })`).
@@ -211,10 +213,15 @@ impl Runtime {
         self.event_waits.clear();
     }
 
-    /// Everything back to the start (a new world was loaded); only the pause and fast talk settings
-    /// stay. The camera follows nobody until it is told to.
+    /// Everything back to the start (a new world was loaded); only the pause, fast talk and speech
+    /// backdrop settings stay. The camera follows nobody until it is told to.
     pub fn reset(&mut self) {
-        *self = Runtime { paused: self.paused, fast_talk: self.fast_talk, ..Default::default() };
+        *self = Runtime {
+            paused: self.paused,
+            fast_talk: self.fast_talk,
+            speech_bg: self.speech_bg,
+            ..Default::default()
+        };
     }
 }
 

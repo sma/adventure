@@ -42,6 +42,10 @@ pub struct ActorLook {
 const PLACEHOLDER: u32 = 0xffff00ff;
 /// Distance of speech lines from the stage edges.
 const SPEECH_MARGIN: i32 = 4;
+/// Frosted cool-light backdrop behind spoken lines for contrast over the stage background.
+const SPEECH_BG: u32 = crate::gfx::rgba(225, 228, 240, 145);
+const SPEECH_PAD_X: i32 = 4;
+const SPEECH_PAD_Y: i32 = 2;
 
 /// An object's image with the source rectangle of the current animation frame.
 pub type ObjImage = Option<(Rc<Bitmap>, Option<Rect>)>;
@@ -357,15 +361,41 @@ impl Game {
             let head_y = (a.pos.1 - h).round() as i32 + oy - 4 - off;
             // a margin to the stage edges, so that lines never touch them (min/max, not clamp: a
             // long speech may be higher than the stage)
-            let x = (head_x - tw / 2).min(stage.right() - tw - SPEECH_MARGIN).max(stage.x + SPEECH_MARGIN);
-            let y = (head_y - th).min(stage.bottom() - th - SPEECH_MARGIN).max(stage.y + SPEECH_MARGIN);
+            let mx = SPEECH_MARGIN + SPEECH_PAD_X;
+            let my = SPEECH_MARGIN + SPEECH_PAD_Y;
+            let x = (head_x - tw / 2).min(stage.right() - tw - mx).max(stage.x + mx);
+            let y = (head_y - th).min(stage.bottom() - th - my).max(stage.y + my);
+            if self.rt.speech_bg && tw > 0 && th > 0 {
+                let bg = Rect::new(
+                    x - SPEECH_PAD_X,
+                    y - SPEECH_PAD_Y,
+                    tw + 2 * SPEECH_PAD_X,
+                    th + 2 * SPEECH_PAD_Y,
+                );
+                c.fill_rounded_rect(bg, 3, SPEECH_BG);
+            }
             font.draw_lines(c, x, y, tw, &lines, color, Align::Center, Style::Outline(0xff000000));
         }
         if let Some(t) = &self.rt.message
             && let Some(line) = t.lines.get(t.index)
         {
             let r = Rect::new(stage.x + 20, stage.y + 20, stage.w - 40, stage.h - 40);
-            font.draw_in(c, r, line, 0xffffffff, Align::Center, Style::Outline(0xff000000));
+            let lines = font.wrap(line, r.w);
+            let tw = lines.iter().map(|l| font.width(l)).max().unwrap_or(0);
+            let th = lines.len() as i32 * font.line_h;
+            if self.rt.speech_bg && tw > 0 && th > 0 {
+                let bx = r.x + (r.w - tw) / 2;
+                let bg = Rect::new(
+                    bx - SPEECH_PAD_X,
+                    r.y - SPEECH_PAD_Y,
+                    tw + 2 * SPEECH_PAD_X,
+                    th + 2 * SPEECH_PAD_Y,
+                );
+                c.fill_rounded_rect(bg, 3, SPEECH_BG);
+            }
+            let old = c.set_clip(r.intersect(&c.clip()));
+            font.draw_lines(c, r.x, r.y, r.w, &lines, 0xffffffff, Align::Center, Style::Outline(0xff000000));
+            c.set_clip(old);
         }
     }
 

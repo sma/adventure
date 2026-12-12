@@ -469,7 +469,7 @@ impl Engine {
             let cam = &mut self.game.rt.camera;
             cam.x = (cam.x - input.wheel * 16.0).clamp(0.0, (w - l.stage.w).max(0) as f32);
         }
-        self.view = self.game.draw_stage(&mut self.assets, &self.font, c, l.stage);
+        self.view = self.game.draw_stage(&mut self.assets, &self.speech_font, c, l.stage);
         let data = self.dev.editor.data.clone();
         let hl = self.dev.editor.cur_obj.clone();
         overlay::draw(

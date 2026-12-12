@@ -45,7 +45,7 @@ impl Kind {
     }
 }
 
-/// Volumes and mute switch, stored in `saves/settings.json`.
+/// Player preferences (volumes, mute switch, speech backdrop), stored in `saves/settings.json`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -55,11 +55,13 @@ pub struct Settings {
     pub muted: bool,
     /// Music switched off (ambience and effects keep playing).
     pub music_off: bool,
+    /// Subtle translucent backdrop behind spoken lines over the stage background.
+    pub speech_bg: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { music: 0.7, ambience: 0.7, sfx: 0.9, muted: false, music_off: false }
+        Settings { music: 0.7, ambience: 0.7, sfx: 0.9, muted: false, music_off: false, speech_bg: true }
     }
 }
 

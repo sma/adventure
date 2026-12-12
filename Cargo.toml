@@ -24,6 +24,7 @@ path = "src/bin/assettool.rs"
 [dependencies]
 winit = "0.30"
 softbuffer = "0.4"
+ab_glyph = "0.2"
 image = { version = "0.25", default-features = false, features = ["png"] }
 png = "0.18"
 anyhow = "1"
