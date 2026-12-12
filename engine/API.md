@@ -48,6 +48,10 @@ shiftBell: {
 Geometry (hotspot polygon, position, walk-to point, facing, baseline) lives in
 `rooms/<id>.room.json` and is edited in the room editor.
 
+A click hits what is drawn in front. Hotspots without an image and without a baseline belong to the
+background picture: they lie behind everything else, and where they overlap the smaller one wins (a
+window in front of its house). A baseline sorts a hotspot among the actors instead.
+
 ## Reactions
 
 Wherever a handler is expected, these forms work:

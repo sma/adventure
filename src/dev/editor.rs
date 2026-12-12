@@ -472,6 +472,7 @@ impl Engine {
         self.view = self.game.draw_stage(&mut self.assets, &self.font, c, l.stage);
         let data = self.dev.editor.data.clone();
         let hl = self.dev.editor.cur_obj.clone();
+        let top = self.dev_bar_h();
         overlay::draw(
             &mut self.game,
             &mut self.assets,
@@ -481,6 +482,7 @@ impl Engine {
             self.view,
             hl.as_deref(),
             true,
+            top,
         );
         if let Some(h) = self.dev.editor.sel.clone()
             && let Some(p) = self.dev.editor.handle_pos(&h)

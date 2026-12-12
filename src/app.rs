@@ -805,6 +805,11 @@ impl Engine {
         }
     }
 
+    /// Height of the dev menu bar over the top of the stage (0 while it is hidden).
+    pub(crate) fn dev_bar_h(&self) -> i32 {
+        if self.opts.dev && self.dev.open { crate::dev::BAR_H } else { 0 }
+    }
+
     /// F4 overlays and the Alt+click selection frame.
     fn draw_debug_layers(&mut self, c: &mut Bitmap) {
         if !self.opts.dev {
@@ -817,6 +822,7 @@ impl Engine {
                 Some(Target::Object(o)) => Some(o.clone()),
                 _ => None,
             };
+            let top = self.dev_bar_h();
             crate::dev::overlay::draw(
                 &mut self.game,
                 &mut self.assets,
@@ -826,6 +832,7 @@ impl Engine {
                 self.view,
                 hl.as_deref(),
                 false,
+                top,
             );
         }
         self.draw_selection(c);
@@ -887,7 +894,7 @@ impl Engine {
             && self.ticks.saturating_sub(*t) < 120
         {
             let font = if self.player_notice { &self.font } else { &self.dev_font };
-            let top = if self.opts.dev && self.dev.open { crate::dev::BAR_H } else { 0 };
+            let top = self.dev_bar_h();
             let w = font.width(msg);
             let r = Rect::new(stage.right() - w - 6, stage.y + top + 2, w + 4, font.line_h + 2);
             c.fill_rect(r, crate::gfx::rgba(0, 0, 0, 170));

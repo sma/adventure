@@ -30,7 +30,8 @@ pub fn handle(c: &mut Bitmap, x: i32, y: i32, col: u32, selected: bool) {
     c.fill_rect(r, col);
 }
 
-/// Draws all overlays for `data` (the current room) into the stage area.
+/// Draws all overlays for `data` (the current room) into the stage area. Labels stay below `top`
+/// (the menu bar covers the stage above it).
 pub fn draw(
     game: &mut Game,
     assets: &mut Assets,
@@ -40,6 +41,7 @@ pub fn draw(
     view: StageView,
     highlight: Option<&str>,
     handles: bool,
+    top: i32,
 ) {
     let old = c.set_clip(view.rect.intersect(&c.clip()));
     let tx = |x: i32, y: i32| view.to_screen(x, y);
@@ -77,6 +79,7 @@ pub fn draw(
     for (id, g) in &data.objects {
         let sel = highlight == Some(id.as_str());
         let col = if sel { HOTSPOT_SEL } else { HOTSPOT };
+        let label_y = |y: i32| (y - font.line_h).max(view.rect.y + top);
         if let Some(h) = &g.hotspot {
             let pts: Vec<(i32, i32)> = h.iter().map(|p| tx(p.0, p.1)).collect();
             c.stroke_polygon(&pts, col, true);
@@ -86,7 +89,7 @@ pub fn draw(
                 }
             }
             if let Some(p) = pts.first() {
-                font.draw(c, p.0 + 1, p.1 - font.line_h, id, col);
+                font.draw(c, p.0 + 1, label_y(p.1), id, col);
             }
         }
         if let Some(p) = g.pos {
@@ -98,7 +101,7 @@ pub fn draw(
             c.line_pattern(sx, sy, sx, sy + h - 1, col, 0xcccccccc);
             c.line_pattern(sx + w - 1, sy, sx + w - 1, sy + h - 1, col, 0xcccccccc);
             if g.hotspot.is_none() {
-                font.draw(c, sx + 1, sy - font.line_h, id, col);
+                font.draw(c, sx + 1, label_y(sy), id, col);
             }
         }
         if let Some(b) = g.baseline {

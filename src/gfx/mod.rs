@@ -7,7 +7,7 @@ mod bitmap;
 mod polygon;
 
 pub use bitmap::{Bitmap, BlitOpts};
-pub use polygon::{Point, Polygon, bounds, point_in_polygon};
+pub use polygon::{Point, Polygon, bounds, point_in_polygon, polygon_area};
 
 /// Builds an opaque color from RGB components.
 pub const fn rgb(r: u8, g: u8, b: u8) -> u32 {

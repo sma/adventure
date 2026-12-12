@@ -80,3 +80,14 @@ fn walk_targets_and_spawns_lie_on_walk_areas() {
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
+
+#[test]
+fn a_hotspot_within_a_larger_one_wins() {
+    use gaukler::game::Target;
+    let mut e = engine(None);
+    assert_eq!(e.game.world.room, "marketSquare");
+    // the notice board stands in front of the town hall, whose hotspot overlaps it
+    let hit = |e: &mut Engine, x, y| e.game.hit_test(&mut e.assets, x, y);
+    assert_eq!(hit(&mut e, 150, 75), Some(Target::Object("noticeBoard".into())));
+    assert_eq!(hit(&mut e, 100, 50), Some(Target::Object("townHall".into())));
+}

@@ -3,7 +3,9 @@
 
 use super::{Game, Target};
 use crate::assets::Assets;
-use crate::gfx::{Bitmap, BlitOpts, Rect, bounds, color_for_name, parse_color, point_in_polygon, rgb, shade};
+use crate::gfx::{
+    Bitmap, BlitOpts, Rect, bounds, color_for_name, parse_color, point_in_polygon, polygon_area, rgb, shade,
+};
 use crate::text::{Align, Font, Style};
 use crate::world::Dir;
 use std::rc::Rc;
@@ -112,6 +114,8 @@ impl Game {
         let room = self.world.room.clone();
         let data = self.room_data(&room).clone();
         let mut back: Vec<Item> = Vec::new();
+        // hotspots that draw nothing and have no baseline: part of the background picture
+        let mut spots: Vec<(i64, Item)> = Vec::new();
         let mut sorted: Vec<(i32, usize, Item)> = Vec::new();
         for layer in &data.layers {
             let Some(img) = assets.image(&layer.image) else { continue };
@@ -140,10 +144,15 @@ impl Game {
             if rect.is_none() && !hotspot {
                 continue;
             }
+            let area = match (&geom.hotspot, rect) {
+                (Some(h), None) if hotspot => Some(polygon_area(h)),
+                _ => None,
+            };
             let it = Item::Object { id, img, rect, hotspot };
-            match geom.baseline.or(z) {
-                Some(b) => sorted.push((b, sorted.len(), it)),
-                None => back.push(it),
+            match (geom.baseline.or(z), area) {
+                (Some(b), _) => sorted.push((b, sorted.len(), it)),
+                (None, Some(a)) => spots.push((a, it)),
+                (None, None) => back.push(it),
             }
         }
         let actors: Vec<(String, f32)> = self
@@ -160,8 +169,13 @@ impl Game {
             sorted.push((y.round() as i32, sorted.len(), Item::Actor { id }));
         }
         sorted.sort_by_key(|(k, i, _)| (*k, *i));
-        back.extend(sorted.into_iter().map(|(_, _, it)| it));
-        back
+        // behind everything that is drawn, the larger in the back: the hit test (front to back)
+        // then finds a hotspot within another one (a window in a house) before the outer one
+        spots.sort_by_key(|(a, _)| std::cmp::Reverse(*a));
+        let mut items: Vec<Item> = spots.into_iter().map(|(_, it)| it).collect();
+        items.append(&mut back);
+        items.extend(sorted.into_iter().map(|(_, _, it)| it));
+        items
     }
 
     /// Room size, corrected from the background image if needed.

@@ -24,6 +24,18 @@ pub fn bounds(poly: &[Point]) -> Option<Rect> {
     Some(Rect::new(x0, y0, x1 - x0 + 1, y1 - y0 + 1))
 }
 
+/// The area enclosed by the points (shoelace formula; self-intersections cancel out).
+pub fn polygon_area(poly: &[Point]) -> i64 {
+    let n = poly.len();
+    let twice: i64 = (0..n)
+        .map(|i| {
+            let (a, b) = (poly[i], poly[(i + 1) % n]);
+            a.0 as i64 * b.1 as i64 - b.0 as i64 * a.1 as i64
+        })
+        .sum();
+    twice.abs() / 2
+}
+
 /// Even-odd point-in-polygon test using pixel centers.
 pub fn point_in_polygon(poly: &[Point], x: f32, y: f32) -> bool {
     let n = poly.len();
@@ -57,5 +69,13 @@ mod tests {
         assert!(point_in_polygon(&concave, 2.0, 2.0));
         assert_eq!(bounds(&concave), Some(Rect::new(0, 0, 11, 11)));
         assert_eq!(bounds(&[]), None);
+    }
+
+    #[test]
+    fn areas() {
+        assert_eq!(polygon_area(&[Point(0, 0), Point(10, 0), Point(10, 10), Point(0, 10)]), 100);
+        assert_eq!(polygon_area(&[Point(0, 10), Point(10, 10), Point(10, 0), Point(0, 0)]), 100);
+        assert_eq!(polygon_area(&[Point(0, 0), Point(4, 0)]), 0);
+        assert_eq!(polygon_area(&[]), 0);
     }
 }
